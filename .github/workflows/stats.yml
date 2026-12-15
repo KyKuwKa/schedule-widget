@@ -1,0 +1,54 @@
+name: Download stats
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Count APK downloads in all releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/${{ github.repository }}/releases?per_page=100" \
+            --jq '.[] | {tag: .tag_name, assets: [.assets[] | {name: .name, n: .download_count}]} | tojson' > releases.jsonl
+          mkdir -p stats
+          python3 - <<'PY'
+          import json, os
+          state = {}
+          if os.path.exists('stats/state.json'):
+              state = json.load(open('stats/state.json', encoding='utf-8'))
+          for line in open('releases.jsonl', encoding='utf-8'):
+              line = line.strip()
+              if not line:
+                  continue
+              r = json.loads(line)
+              cur = sum(a['n'] for a in r['assets'] if a['name'].endswith('.apk'))
+              s = state.get(r['tag'], {'base': 0, 'last': 0})
+              if cur < s['last']:      # файл в релизе заменили, GitHub обнулил счётчик
+                  s['base'] += s['last']
+              s['last'] = cur
+              state[r['tag']] = s
+          total = sum(v['base'] + v['last'] for v in state.values())
+          json.dump(state, open('stats/state.json', 'w', encoding='utf-8'), indent=1, sort_keys=True, ensure_ascii=False)
+          json.dump({'schemaVersion': 1, 'label': 'скачиваний', 'message': str(total), 'color': 'blue'},
+                    open('stats/downloads.json', 'w', encoding='utf-8'), ensure_ascii=False)
+          print('total downloads:', total)
+          PY
+      - name: Commit stats
+        run: |
+          git config user.name "stats-bot"
+          git config user.email "stats-bot@users.noreply.github.com"
+          git add stats/state.json stats/downloads.json
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "Update download stats"
+            git push
+          fi
