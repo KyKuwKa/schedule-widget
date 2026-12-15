@@ -1,7 +1,15 @@
 name: Build APK
 on:
   push:
+    paths:
+      - 'ShagaWidget.zip'
+      - '.github/workflows/**'
   workflow_dispatch:
+    inputs:
+      replace_apk:
+        description: 'Заменить APK в релизе (счётчик скачиваний обнулится)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -56,12 +64,21 @@ jobs:
           name: app-release
           path: ShagaWidget/app/build/outputs/apk/release/app-release.apk
       - name: Publish release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.APP_VERSION }}
-          name: Расписание ${{ env.APP_VERSION }}
-          make_latest: true
-          files: |
-            ShagaWidget/app/build/outputs/apk/release/app-release.apk
-            parser.json
-            
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPLACE: ${{ inputs.replace_apk }}
+        run: |
+          TAG="$APP_VERSION"
+          APK=ShagaWidget/app/build/outputs/apk/release/app-release.apk
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            # новая версия: создаём релиз с APK и правилами разбора
+            gh release create "$TAG" "$APK" parser.json --title "Расписание $TAG" --latest
+          else
+            # версия уже выпущена: правила обновляем всегда, APK не трогаем (чтобы не обнулять счётчик скачиваний)
+            gh release upload "$TAG" parser.json --clobber
+            if [ "$REPLACE" = "true" ]; then
+              gh release upload "$TAG" "$APK" --clobber
+            elif ! gh release view "$TAG" --json assets -q '.assets[].name' | grep -qx 'app-release.apk'; then
+              gh release upload "$TAG" "$APK"
+            fi
+          fi
