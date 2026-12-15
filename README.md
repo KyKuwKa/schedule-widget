@@ -1,5 +1,5 @@
 # Расписание АСУ
 
-![downloads](https://img.shields.io/github/downloads/KyKuwKa/shaga-widget/latest/app-release.apk?label=downloads)
+![скачиваний](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FKyKuwKa%2Fshaga-widget%2Fmain%2Fstats%2Fdownloads.json)
 
 [Скачать приложение](https://github.com/KyKuwKa/shaga-widget/releases/latest)
