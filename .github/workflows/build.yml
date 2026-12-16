@@ -70,11 +70,15 @@ jobs:
         run: |
           TAG="$APP_VERSION"
           APK=ShagaWidget/app/build/outputs/apk/release/app-release.apk
+          # описание релиза = раздел этой версии из changelog.md
+          awk -v h="## $TAG" '{sub(/\r$/,"")} $0==h{f=1;next} /^## /{f=0} f' ShagaWidget/app/src/main/assets/changelog.md > notes.md
+          if [ ! -s notes.md ]; then echo "Версия $TAG" > notes.md; fi
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             # новая версия: создаём релиз с APK и правилами разбора
-            gh release create "$TAG" "$APK" parser.json --title "Расписание $TAG" --latest
+            gh release create "$TAG" "$APK" parser.json --title "Расписание $TAG" --notes-file notes.md --latest
           else
-            # версия уже выпущена: правила обновляем всегда, APK не трогаем (чтобы не обнулять счётчик скачиваний)
+            # версия уже выпущена: правила и описание обновляем всегда, APK не трогаем (чтобы не обнулять счётчик скачиваний)
+            gh release edit "$TAG" --notes-file notes.md
             gh release upload "$TAG" parser.json --clobber
             if [ "$REPLACE" = "true" ]; then
               gh release upload "$TAG" "$APK" --clobber
