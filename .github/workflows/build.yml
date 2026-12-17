@@ -50,10 +50,18 @@ jobs:
           import json
           d = 'ShagaWidget/app/src/main/assets/parser/'
           c = json.load(open(d + 'config.json', encoding='utf-8'))
-          c['scheduleJs'] = open(d + 'schedule.js', encoding='utf-8').read()
-          c['callsJs'] = open(d + 'calls.js', encoding='utf-8').read()
-          json.dump(c, open('parser.json', 'w', encoding='utf-8'), ensure_ascii=False)
-          print('parser.json version', c['version'])
+          out = {'version': c['version'], 'colleges': []}
+          for col in c['colleges']:
+              o = {k: col[k] for k in ('id', 'name', 'short', 'scheduleUrl', 'callsUrl') if k in col}
+              o['scheduleJs'] = open(d + col['scheduleFile'], encoding='utf-8').read()
+              o['callsJs'] = open(d + col['callsFile'], encoding='utf-8').read() if col.get('callsFile') else ''
+              out['colleges'].append(o)
+          # для приложений старше 1.8: плоский формат первого заведения (КМТ)
+          first = out['colleges'][0]
+          for k in ('scheduleUrl', 'callsUrl', 'scheduleJs', 'callsJs'):
+              out[k] = first[k]
+          json.dump(out, open('parser.json', 'w', encoding='utf-8'), ensure_ascii=False)
+          print('parser.json version', out['version'], 'colleges', [x['id'] for x in out['colleges']])
           PY
       - name: Read version
         run: |
