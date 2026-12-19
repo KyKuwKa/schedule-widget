@@ -52,12 +52,12 @@ jobs:
           c = json.load(open(d + 'config.json', encoding='utf-8'))
           out = {'version': c['version'], 'colleges': []}
           for col in c['colleges']:
-              o = {k: col[k] for k in ('id', 'name', 'short', 'scheduleUrl', 'callsUrl') if k in col}
-              o['scheduleJs'] = open(d + col['scheduleFile'], encoding='utf-8').read()
+              o = {k: col[k] for k in ('id', 'name', 'short', 'type', 'feedUrl', 'scheduleUrl', 'callsUrl') if k in col}
+              o['scheduleJs'] = open(d + col['scheduleFile'], encoding='utf-8').read() if col.get('scheduleFile') else ''
               o['callsJs'] = open(d + col['callsFile'], encoding='utf-8').read() if col.get('callsFile') else ''
               out['colleges'].append(o)
           # для приложений старше 1.8: плоский формат первого заведения (КМТ)
-          first = out['colleges'][0]
+          first = next(x for x in out['colleges'] if x.get('scheduleJs'))
           for k in ('scheduleUrl', 'callsUrl', 'scheduleJs', 'callsJs'):
               out[k] = first[k]
           json.dump(out, open('parser.json', 'w', encoding='utf-8'), ensure_ascii=False)
