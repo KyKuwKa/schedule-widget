@@ -1,0 +1,38 @@
+name: СибГИУ — данные расписания
+
+on:
+  schedule:
+    # раз в 2 часа с 05:00 до 21:00 по Новокузнецку (UTC+7)
+    - cron: '7 22,0,2,4,6,8,10,12,14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sibsiu-data
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q ShagaWidget.zip
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pdfplumber
+      - name: Собрать расписание с сайта СибГИУ
+        run: python3 ShagaWidget/tools/sibsiu_pipeline.py --out data/sibsiu.json
+      - name: Сохранить результат
+        run: |
+          git config user.name "sibsiu-bot"
+          git config user.email "sibsiu-bot@users.noreply.github.com"
+          git add data/sibsiu.json
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "Update СибГИУ data"
+            git push
+          fi
