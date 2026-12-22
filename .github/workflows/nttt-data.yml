@@ -1,0 +1,37 @@
+name: НТТТ — данные расписания
+
+on:
+  schedule:
+    - cron: '23 22 * * *'     # раз в сутки, 05:23 по Новокузнецку
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nttt-data
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q ShagaWidget.zip
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install openpyxl
+      - name: Собрать расписание НТТТ
+        run: python3 ShagaWidget/tools/nttt_pipeline.py --out data/nttt.json
+      - name: Сохранить результат
+        run: |
+          git config user.name "nttt-bot"
+          git config user.email "nttt-bot@users.noreply.github.com"
+          git add data/nttt.json
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "Update НТТТ data"
+            git push
+          fi
